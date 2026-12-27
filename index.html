@@ -115,14 +115,18 @@ let S={termView:null,termEdit:null,reportTerm:null};
 function termsList(){
  let h='<h2>📘 سجل الطالب - عرض الفصول</h2><div class="card scroll"><table><tr><th>ر.م</th><th>الفصل</th><th>عدد المقررات</th></tr>';
  D.terms.forEach((t,i)=>h+=`<tr class="clickable" data-open="${t.id}"><td>${i+1}</td><td>${esc(t.name)}</td><td>${t.courses.length}</td></tr>`);
- h+='</table></div><div class="card"><div class="row"><input id="newTermName" placeholder="اسم الفصل الجديد، مثلاً خريف 2025"><button class="btn" id="addTermBtn">+ إضافة فصل</button></div></div>';
+ h+='</table></div>';
+ if(!D.terms.length)h+='<div class="card mute">لا توجد فصول بعد. استخدم «➕ إضافة فصل جديد» من القائمة.</div>';
  return h;
+}
+function addTermView(){
+ return '<h2>➕ إضافة فصل جديد</h2><div class="card"><div class="row"><input id="newTermName" placeholder="اسم الفصل الجديد، مثلاً خريف 2025"><button class="btn" id="addTermBtn">إضافة</button></div><p class="mute">بعد الإضافة ستنتقل مباشرة لصفحة «تعديل درجاتي» لتضيف المواد.</p></div>';
 }
 function termDetail(id){
  const t=D.terms.find(x=>x.id===id); if(!t)return termsList();
  return `<h2>📘 ${esc(t.name)}</h2>${info(t)}<div class="card scroll"><table><tr><th>رمز المقرر</th><th>اسم المقرر</th><th>المجموعة</th><th>أعمال الفصل</th><th>الامتحان النهائي</th><th>المجموع</th></tr>`+
   t.courses.map(c=>`<tr><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td>${esc(c.group)}</td><td>${c.work}</td><td>${c.final===''?'—':c.final}</td><td><b>${total(c)}</b></td></tr>`).join('')+
-  `</table></div><button class="btn ghost" data-editTerm="${t.id}">✏️ تعديل هذا الفصل</button>`;
+  `</table></div>`;
 }
 function reportsView(){
  if(!S.reportTerm||!D.terms.find(t=>t.id===S.reportTerm))S.reportTerm=D.terms[0]?.id;
@@ -159,7 +163,8 @@ const views={
 home:()=>'<div class="card">افتح القائمة واختر «عرض الفصول» أو «عرض التقارير» أو «تعديل درجاتي».</div>',
 terms:()=>S.termView?termDetail(S.termView):termsList(),
 reports:reportsView,
-edit:editView
+edit:editView,
+addterm:addTermView
 };
 function show(v,btn){
  if(v!=='terms')S.termView=null;
@@ -168,9 +173,10 @@ function show(v,btn){
  if(innerWidth<760)$('nav').hidden=true;scrollTo(0,0);
  S.currentView=v;
 }
-const items=[['🏠 الرئيسية','home'],['👤 الملف الشخصي'],['📘 السجل الدراسي'],['عرض الفصول','terms',1],['عرض التقارير','reports',1],['✏️ تعديل درجاتي','edit'],['🗓️ الجداول'],['🖨️ المناهج'],['📦 الطلبات'],['سجل حضور المحاضرة'],['سجل حضور الامتحانات'],['⏏️ تسجيل الخروج','out']];
-items.forEach(([t,v,s])=>{const b=document.createElement('button');b.textContent=t;if(s)b.className='sub';
+const items=[['🏠 الرئيسية','home'],['👤 الملف الشخصي'],['📘 السجل الدراسي'],['عرض الفصول','terms',1],['➕ إضافة فصل جديد','addterm',1],['عرض التقارير','reports',1],['✏️ تعديل درجاتي','edit'],['🗓️ الجداول'],['🖨️ المناهج'],['📦 الطلبات'],['سجل حضور المحاضرة'],['سجل حضور الامتحانات'],['⏏️ تسجيل الخروج','out']];
+items.forEach(([t,v,s])=>{const b=document.createElement('button');b.textContent=t;if(s)b.className='sub';if(v)b.dataset.view=v;
  b.onclick=()=>v==='out'?location.reload():show(v,b);$('nav').append(b)});
+const navBtn=v=>document.querySelector(`nav button[data-view="${v}"]`);
 $('mb').onclick=()=>$('nav').hidden=!$('nav').hidden;
 
 $('main').oninput=e=>{
@@ -189,12 +195,10 @@ $('main').onchange=e=>{
 };
 $('main').onclick=e=>{
  const open=e.target.closest('[data-open]');
- if(open){S.termView=open.dataset.open;show('terms',document.querySelectorAll('nav button')[3]);return}
- const editTerm=e.target.closest('[data-editterm]');
- if(editTerm){S.termEdit=editTerm.dataset.editterm;show('edit',document.querySelectorAll('nav button')[5]);return}
+ if(open){S.termView=open.dataset.open;show('terms',navBtn('terms'));return}
  if(e.target.id==='addTermBtn'){
   const name=$('newTermName').value.trim(); if(!name)return;
-  const t={id:uid(),name,courses:[]}; D.terms.push(t); S.termEdit=t.id; save(); show('edit',document.querySelectorAll('nav button')[5]); return;
+  const t={id:uid(),name,courses:[]}; D.terms.push(t); S.termEdit=t.id; save(); show('edit',navBtn('edit')); return;
  }
  if(e.target.id==='addCourseBtn'){
   const t=D.terms.find(x=>x.id===S.termEdit); if(!t)return;
